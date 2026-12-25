@@ -98,7 +98,7 @@ window.fetch = (u, o) => { const s = String((u && u.url) || u); return /\.wasm$/
 </script>
 <script src="index.js"></script>
 <script>
-const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":6917616,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":6918064,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const fail = (e) => { console.error(e); $('bar').style.display = 'none'; $('num').textContent = ''; say('เปิดเกมไม่สำเร็จ\n' + ((e && e.message) || e) + '\nลองโหลดหน้านี้ใหม่ หรือใช้ Chrome, Edge, Safari รุ่นใหม่'); };
 const lack = Engine.getMissingFeatures({ threads: false });
 if (lack.length || !('DecompressionStream' in window)) fail(new Error('เบราว์เซอร์นี้ยังไม่รองรับ: ' + (lack.join(', ') || 'DecompressionStream')));
