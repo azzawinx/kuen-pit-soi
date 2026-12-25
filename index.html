@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>คืนปิดซอย</title>
+<meta name="claude:search" content="เกมเอาตัวรอดจากซอมบี้ในซอยไทยตอนกลางคืน ภาพพิกเซลมุมเฉียงแบบ isometric คุมด้วยนิ้วเดียว ผู้เล่นค้นบ้านหาอาวุธ ยา และอาหาร ตั้งรับซอมบี้เป็นคลื่น เลือกความสามารถระหว่างคลื่น แล้วล้มบอสท้ายด่าน เล่นคนเดียวกับบอต หรือกับเพื่อนได้ถึง 4 คนด้วยรหัสห้อง แนวเดียวกับ zombie survival roguelite, co-op survival และ pixel art action game">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="เกมเอาตัวรอดจากซอมบี้ในซอยไทยยามค่ำ คุมด้วยนิ้วเดียว">
+<meta name="theme-color" content="#120e12">
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAYFBMVEX6sFf0pEz0okvyokvxokvwoErnmki9bDt+UjNxSTJsRjBrRjBqRjCNMStvQzCOLyqMKSmFLSmCLSlpQzBRJyM4Hh0jGRofGRoeFxkdGBkdFxkcFxkbFxkaFxkVFRgSERariN5yAAAAxklEQVR42tXTyw6DIBBAUUYdRAStoqIo8v9/WWpN6yvapJv2bjmBQBjSX0Q+BmZdbzbA7hpWwDS79PAGxjZlsa7Mq7FdgiKXi4pS7oDMeObjnCulWBzfdoCLKSX8KpADkIk0TXnCKAIgHAOuEgoQIJ4ABAzD8HSH6A9AcHkLgHNACMHvwOURwQ8/dSmVEOkJyGXyiHkQIQbbPznoao76/wiEMlXV1iwmaxinXOMfisasdm58rr9ms227rtO2ochq60at23l67+QGSw1ME7RYAAAAAElFTkSuQmCC">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #120e12; color: #f3e6ce; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; font-family: "Chakra Petch", "Noto Sans Thai", "Thonburi", "Leelawadee UI", sans-serif; }
+#canvas { display: block; position: fixed; inset: 0; outline: none; touch-action: none; }
+#load, #turn { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: #120e12; padding: 0 24px; }
+#load { z-index: 2; } #turn { z-index: 3; display: none; }
+#load h1 { margin: 0 0 18px; font-size: 44px; line-height: 1.5; color: #ffe3a0; }
+#bar { width: min(320px, 70vw); height: 12px; border: 2px solid #3b3540; background: #1c1719; }
+#bar i { display: block; width: 0; height: 100%; background: #f2a24b; }
+#say { margin: 14px 0 0; font-size: 16px; line-height: 1.6; max-width: 34em; white-space: pre-line; } #num { font-size: 13px; color: #a89c90; min-height: 1.6em; }
+#turn p { font-size: 20px; margin: 22px 0 0; }
+#phone { width: 44px; height: 80px; border: 4px solid #f2a24b; border-radius: 8px; animation: turn 2.4s ease-in-out infinite; }
+@keyframes turn { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@media (prefers-reduced-motion: reduce) { #phone { animation: none; transform: rotate(-90deg); } }
+@media (orientation: portrait) and (pointer: coarse) { #turn { display: flex; } }
+#edge { position: fixed; visibility: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+</style>
+
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="load" role="status"><h1>คืนปิดซอย</h1><div id="bar"><i></i></div><p id="say">กำลังโหลดเกม</p><span id="num"></span></div>
+<div id="turn" role="alert"><div id="phone"></div><p>หมุนมือถือเป็นแนวนอนเพื่อเล่น</p></div>
+<div id="edge"></div>
+<noscript>เกมนี้ต้องเปิดใช้ JavaScript</noscript>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const say = (text) => { $('say').textContent = text; };
+// --- the page must not scroll, zoom or open menus under the thumb
+for (const n of ['contextmenu', 'gesturestart', 'gesturechange', 'dblclick', 'selectstart', 'dragstart']) document.addEventListener(n, (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+document.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+// --- every frame the engine's glue asks the driver whether the scissor test is on, and the page then waits for the GPU (3 ms on a
+// laptop). It is only ever changed through enable and disable, so remember it instead.
+if (window.WebGL2RenderingContext) {
+  const gl = WebGL2RenderingContext.prototype, SCISSOR = 0x0C11, on = gl.enable, off = gl.disable, ask = gl.getParameter; let cut = false;
+  gl.enable = function (c) { if (c === SCISSOR) cut = true; on.call(this, c); };
+  gl.disable = function (c) { if (c === SCISSOR) cut = false; off.call(this, c); };
+  gl.getParameter = function (c) { return c === SCISSOR ? cut : ask.call(this, c); };
+}
+// --- what the game asks this page
+window.ZSafe = () => { const s = getComputedStyle($('edge')); return [s.paddingLeft, s.paddingTop, s.paddingRight, s.paddingBottom].map((v) => parseFloat(v) || 0).join(','); };
+const upright = matchMedia('(orientation: portrait) and (pointer: coarse)');
+window.ZHidden = () => document.hidden || upright.matches;
+const away = () => { if (window.ZAway) window.ZAway(window.ZHidden()); };
+document.addEventListener('visibilitychange', away); upright.addEventListener('change', away);
+window.ZReady = () => { $('load').remove(); $('canvas').focus(); };
+// --- playing together. relay/server.mjs writes its own address here when it serves this page. Inside a published claude.ai page that
+// page's room is used instead: every player keeps one object there, a field per slot, and the game reads the fields that changed.
+window.ZRelay = '';
+if (window.claude && window.claude.use) window.claude.use('room').then((all) => {
+  if (!all) return;
+  let here = null, turn = 0, me = '', news = []; const seen = new Map();
+  const look = (c) => {
+    const mine = c.peers.find((p) => p.sameTab);
+    if (!me && mine) { me = mine.peer; news.push(['up', me]); }
+    if (!me) return;
+    for (const p of c.peers) if (!p.sameTab && seen.get(p.peer) !== p.presence) {
+      const old = seen.get(p.peer) || {}; seen.set(p.peer, p.presence);
+      for (const k in p.presence) if (p.presence[k] !== old[k]) news.push(['got', p.peer, k, p.presence[k]]);
+    }
+    for (const p of c.left) if (seen.delete(p.peer)) news.push(['gone', p.peer]);
+  };
+  const end = (e) => news.push(['down', String((e && e.code) || e)]);
+  window.ZRoom = {
+    open(code) { const mine = ++turn; me = ''; news = []; seen.clear(); all.join('soi-' + code.toLowerCase()).then((r) => { if (mine !== turn) { r.leave(); return; } here = r; r.onPeers(look, end); }, (e) => { if (mine === turn) end(e); }); },
+    put(k, v) { if (here) here.presence({ [k]: v }).catch((e) => console.warn('room: ' + e.code + ' ' + e.message)); },
+    take() { const n = JSON.stringify(news); news = []; return n; },
+    close() { turn++; if (here) here.leave(); here = null; },
+  };
+}).catch(() => {});
+// --- the engine is 32 MB, so it travels gzipped as index.wasmgz, or in PARTS pieces where a host takes no compressed files.
+// Not ".gz": download managers on the visitor's computer grab every .gz and .bin and leave the page with nothing.
+const PARTS = 0;
+const get = window.fetch.bind(window);
+const ok = (r) => { if (!r.ok) throw new Error('โหลดไฟล์เกมไม่ได้ (' + r.status + ')'); return r; };
+async function engineFile(url, o) {
+  const head = { headers: { 'Content-Type': 'application/wasm' } };
+  if (PARTS) {
+    const parts = await Promise.all(Array.from({ length: PARTS }, (_, k) => get(url.replace(/wasm$/, k + '.wasm'), o).then(ok))); let k = 0, rd = parts[0].body.getReader();
+    return new Response(new ReadableStream({ async pull(c) { for (;;) { const { done, value } = await rd.read(); if (!done) { c.enqueue(value); return; } if (++k >= PARTS) { c.close(); return; } rd = parts[k].body.getReader(); } } }), head);
+  }
+  const rd = ok(await get(url + 'gz', o)).body.getReader(); const first = await rd.read();
+  const all = new ReadableStream({ start(c) { c.enqueue(first.value); }, async pull(c) { const { done, value } = await rd.read(); if (done) c.close(); else c.enqueue(value); } });
+  return new Response(first.value[0] === 0x1f && first.value[1] === 0x8b ? all.pipeThrough(new DecompressionStream('gzip')) : all, head);      // some servers unpack it on the way
+}
+window.fetch = (u, o) => { const s = String((u && u.url) || u); return /\.wasm$/.test(s) ? engineFile(s, o) : get(u, o); };
+</script>
+<script src="index.js"></script>
+<script>
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":6917616,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const fail = (e) => { console.error(e); $('bar').style.display = 'none'; $('num').textContent = ''; say('เปิดเกมไม่สำเร็จ\n' + ((e && e.message) || e) + '\nลองโหลดหน้านี้ใหม่ หรือใช้ Chrome, Edge, Safari รุ่นใหม่'); };
+const lack = Engine.getMissingFeatures({ threads: false });
+if (lack.length || !('DecompressionStream' in window)) fail(new Error('เบราว์เซอร์นี้ยังไม่รองรับ: ' + (lack.join(', ') || 'DecompressionStream')));
+else new Engine(CONFIG).startGame({ onProgress(now, all) {
+  if (!all) return;
+  $('bar').firstChild.style.width = (100 * now / all).toFixed(1) + '%'; $('num').textContent = Math.floor(100 * now / all) + '%  (' + (now / 1e6).toFixed(1) + ' / ' + (all / 1e6).toFixed(1) + ' MB)';
+  if (now >= all) { say('กำลังจัดแสงเงา ครั้งแรกอาจนานราว 10 วินาที'); }
+} }).catch(fail);
+</script>
+</body>
+</html>
+
